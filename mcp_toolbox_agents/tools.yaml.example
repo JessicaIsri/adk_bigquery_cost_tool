@@ -1,0 +1,83 @@
+sources:
+  my-awesome-source:
+    kind: "bigquery"
+    project: "cpqdcloud-dev"
+tools:
+  bigquery_get_table_info:
+    kind: bigquery-get-table-info
+    source: my-awesome-source
+    description: Use this tool to get table metadata.
+  get_data_from_table:
+    kind: bigquery-conversational-analytics
+    source: my-awesome-source
+    description: |
+      Use this tool to perform data analysis, get insights, or answer complex 
+      questions about the contents of specific BigQuery tables.
+  get_gb_consume_data_with_detail:
+    source: my-awesome-source
+    kind: bigquery-sql
+    parameters:
+      - name: start_date
+        type: string
+        description: Start date period for analysis
+      - name: end_date
+        type: string
+        description: End date period for analysis
+    statement: |
+      SELECT
+          DATE(creation_time) AS query_date,
+          project_id,
+          query,
+          round(SUM(total_bytes_billed) / POWER(1024, 3), 2)AS total_gb_billed, -- Consumo Faturado em GB
+          round(SUM(total_bytes_processed) / POWER(1024, 3), 2) AS total_gb_processed, -- Dados Lidos em GB
+              round(SUM(total_bytes_processed) / POWER(1024, 4), 2) AS total_tb_processed, -- Dados Lidos em TB
+      FROM
+          `region-US`.INFORMATION_SCHEMA.JOBS
+      WHERE
+          creation_time between @start_date and @end_date
+          AND job_type = 'QUERY'
+          AND state = 'DONE'
+      GROUP BY
+          1, 2, 3
+      ORDER BY
+          query_date DESC, total_gb_billed DESC;
+    description: |
+      Return info about consumes in bigquery with query detail
+
+  get_gb_consume_data:
+    source: my-awesome-source
+    kind: bigquery-sql
+    parameters:
+      - name: start_date
+        type: string
+        description: Start date period for analysis
+      - name: end_date
+        type: string
+        description: End date period for analysis
+    statement: |
+      SELECT
+          DATE(creation_time) AS query_date,
+          project_id,
+          round(SUM(total_bytes_billed) / POWER(1024, 3), 2)AS total_gb_billed, -- Consumo Faturado em GB
+          round(SUM(total_bytes_processed) / POWER(1024, 3), 2) AS total_gb_processed, -- Dados Lidos em GB
+              round(SUM(total_bytes_processed) / POWER(1024, 4), 2) AS total_tb_processed, -- Dados Lidos em TB
+          COUNT(job_id) AS total_queries
+      FROM
+          `region-US`.INFORMATION_SCHEMA.JOBS
+      WHERE
+          creation_time between @start_date and @end_date
+          AND job_type = 'QUERY'
+          AND state = 'DONE'
+      GROUP BY
+          1, 2
+      ORDER BY
+          query_date DESC, total_gb_billed DESC;
+    description: |
+      Return info about consumes in bigquery
+  
+toolsets:
+  bq_base_toolset:
+    - get_data_from_table
+    - get_gb_consume_data
+    - bigquery_get_table_info
+    - get_gb_consume_data_with_detail
